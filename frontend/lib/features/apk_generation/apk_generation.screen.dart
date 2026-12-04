@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_component/shared_component.dart';
+import '../../app/app_controller.dart';
 import 'apk_generation_controller.dart';
 
 class ApkGenerationScreen extends GetView<ApkGenerationController> {
@@ -267,10 +268,38 @@ class ApkGenerationScreen extends GetView<ApkGenerationController> {
                         build.errorMessage!,
                         style: const TextStyle(color: AppColors.error),
                       ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: [
+                          AppButton(
+                            label: 'Try Again',
+                            icon: Icons.refresh,
+                            onPressed: isRunning ? null : controller.startBuild,
+                          ),
+                        ],
+                      ),
                     ],
                     const SizedBox(height: AppSpacing.md),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Build Console (${controller.logs.length} lines)',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        AppButton(
+                          label: 'Copy Logs',
+                          variant: AppButtonVariant.ghost,
+                          onPressed: () {
+                            final all = controller.logs.map((l) => l.logMessage).join('\n');
+                            controller.copyApkPath(all);
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     Container(
-                      height: 240,
+                      height: 280,
                       width: double.infinity,
                       padding: const EdgeInsets.all(AppSpacing.sm),
                       decoration: BoxDecoration(
@@ -281,12 +310,25 @@ class ApkGenerationScreen extends GetView<ApkGenerationController> {
                         itemCount: controller.logs.length,
                         itemBuilder: (_, idx) {
                           final log = controller.logs[idx];
-                          return Text(
-                            log.logMessage,
-                            style: const TextStyle(
-                              color: Color(0xFFE2E8F0),
-                              fontFamily: 'Menlo',
-                              fontSize: 12,
+                          final msg = log.logMessage;
+                          Color color = const Color(0xFFE2E8F0);
+                          if (log.logType == 'error' || msg.contains('Exception') || msg.contains('FAILED')) {
+                            color = const Color(0xFFF87171);
+                          } else if (msg.contains('WARNING') || msg.contains('Warning')) {
+                            color = const Color(0xFFFBBF24);
+                          } else if (log.logType == 'info' || msg.startsWith('✓') || msg.startsWith('Running:')) {
+                            color = const Color(0xFF34D399);
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 1.5),
+                            child: SelectableText(
+                              msg,
+                              style: TextStyle(
+                                color: color,
+                                fontFamily: 'Menlo',
+                                fontSize: 12,
+                                height: 1.35,
+                              ),
                             ),
                           );
                         },

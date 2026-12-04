@@ -52,6 +52,7 @@ async def _run_command(
     build_id: int,
     cmd: list[str],
     cwd: Path,
+    timeout_seconds: int = 1800,
 ) -> int:
     proc = await asyncio.create_subprocess_exec(
         *cmd,
@@ -62,8 +63,18 @@ async def _run_command(
     )
     _active_processes[build_id] = proc
     assert proc.stdout is not None
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout_seconds
     while True:
-        line = await proc.stdout.readline()
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            _terminate_process(proc)
+            raise RuntimeError(f"Command timed out after {timeout_seconds}s: {' '.join(cmd)}")
+        try:
+            line = await asyncio.wait_for(proc.stdout.readline(), timeout=remaining)
+        except asyncio.TimeoutError:
+            _terminate_process(proc)
+            raise RuntimeError(f"Command timed out after {timeout_seconds}s: {' '.join(cmd)}")
         if not line:
             break
         decoded = line.decode("utf-8", errors="replace").rstrip()

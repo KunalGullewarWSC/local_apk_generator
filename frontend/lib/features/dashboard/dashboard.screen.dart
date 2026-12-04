@@ -8,7 +8,9 @@ import '../clients/client_controller.dart';
 import '../clients/client_form_dialog.widget.dart';
 
 class DashboardScreen extends GetView<ClientController> {
-  const DashboardScreen({super.key});
+  final bool showSummaryCards;
+
+  const DashboardScreen({super.key, this.showSummaryCards = true});
 
   @override
   Widget build(BuildContext context) {
@@ -18,8 +20,10 @@ class DashboardScreen extends GetView<ClientController> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSummaryCards(clients.length),
-            const SizedBox(height: AppSpacing.lg),
+            if (showSummaryCards) ...[
+              _buildSummaryCards(clients.length),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             _buildToolbar(context),
             const SizedBox(height: AppSpacing.md),
             if (controller.isLoading.value)

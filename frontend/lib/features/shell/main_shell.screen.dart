@@ -155,7 +155,8 @@ class MainShellScreen extends GetView<AppController> {
 
   Widget _buildBody() {
     return switch (controller.currentNav.value) {
-      AppNavItem.dashboard || AppNavItem.clients => const DashboardScreen(),
+      AppNavItem.dashboard => const DashboardScreen(showSummaryCards: true),
+      AppNavItem.clients => const DashboardScreen(showSummaryCards: false),
       AppNavItem.buildHistory => const BuildHistoryScreen(),
       AppNavItem.settings => const SettingsScreen(),
     };
