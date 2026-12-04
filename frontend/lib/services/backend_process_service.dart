@@ -25,7 +25,7 @@ class BackendProcessService {
       if (bundledBackend.existsSync()) {
         _process = await Process.start(
           bundledBackend.path,
-          ['--host', '127.0.0.1', '--port', '$_port'],
+          ['--host', '0.0.0.0', '--port', '$_port'],
           workingDirectory: exeDir,
         );
         _managedByApp = true;
@@ -52,7 +52,7 @@ class BackendProcessService {
         'uvicorn',
         'app.main:app',
         '--host',
-        '127.0.0.1',
+        '0.0.0.0',
         '--port',
         '$_port',
       ],

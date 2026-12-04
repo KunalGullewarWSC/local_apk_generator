@@ -78,4 +78,18 @@ class BuildHistoryController extends GetxController {
   Future<void> copyPath(String path) async {
     await Clipboard.setData(ClipboardData(text: path));
   }
+
+  Future<String?> copyWifiLink(int buildId) async {
+    final base = _buildService.apiService.baseUrl;
+    final res = await http.get(Uri.parse('$base/api/files/apk/$buildId/share-info'));
+    if (res.statusCode == 200) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final url = data['download_url'] as String?;
+      if (url != null) {
+        await Clipboard.setData(ClipboardData(text: url));
+        return url;
+      }
+    }
+    throw Exception('Share info failed (${res.statusCode}): ${res.body}');
+  }
 }

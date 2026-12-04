@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_component/shared_component.dart';
 import '../../models/build_model.dart';
 import 'build_history_controller.dart';
@@ -134,6 +135,34 @@ class BuildHistoryScreen extends GetView<BuildHistoryController> {
                   variant: AppButtonVariant.ghost,
                   onPressed: () => controller.copyPath(b.apkFilePath!),
                 ),
+                AppButton(
+                  label: 'Wi-Fi / QR',
+                  variant: AppButtonVariant.ghost,
+                  onPressed: () async {
+                    try {
+                      final url = await controller.copyWifiLink(b.id);
+                      if (url != null && context.mounted) {
+                        _showQrDialog(context, url);
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AppDialog(
+                            title: 'Wi-Fi / QR Error',
+                            content: Text(e.toString().replaceFirst('Exception: ', '')),
+                            actions: [
+                              AppButton(
+                                label: 'Close',
+                                onPressed: () => Navigator.of(ctx).pop(),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
               ],
               AppButton(
                 label: 'Delete',
@@ -180,6 +209,39 @@ class BuildHistoryScreen extends GetView<BuildHistoryController> {
           AppButton(
             label: 'Close',
             variant: AppButtonVariant.secondary,
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showQrDialog(BuildContext context, String url) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AppDialog(
+        title: 'Scan QR to Install APK',
+        content: SizedBox(
+          width: 280,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 220,
+                height: 220,
+                child: QrImageView(data: url, size: 220),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SelectableText(
+                url,
+                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          AppButton(
+            label: 'Close',
             onPressed: () => Navigator.of(ctx).pop(),
           ),
         ],

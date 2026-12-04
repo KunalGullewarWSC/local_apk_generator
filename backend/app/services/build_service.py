@@ -1,5 +1,7 @@
 import asyncio
+import os
 import shutil
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional, Set
@@ -54,6 +56,7 @@ async def _run_command(
     proc = await asyncio.create_subprocess_exec(
         *cmd,
         cwd=str(cwd),
+        stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
     )
@@ -82,6 +85,21 @@ async def _execute_build_task(build_id: int, client_name: str, repo_path_str: st
         if not flutter_bin:
             raise RuntimeError("Flutter SDK executable not found.")
 
+        if payload.git_branch and payload.git_branch.strip():
+            branch = payload.git_branch.strip()
+            _update_stage(db, build, f"Switching to branch {branch}")
+            _append_log(db, build_id, "info", f"Running: git checkout {branch}")
+            rc = await _run_command(db, build_id, ["git", "checkout", branch], repo_path)
+            if rc != 0:
+                raise RuntimeError(f"git checkout {branch} failed with exit code {rc}.")
+
+        if payload.git_pull:
+            _update_stage(db, build, "Pulling Latest Changes")
+            _append_log(db, build_id, "info", "Running: git pull")
+            rc = await _run_command(db, build_id, ["git", "pull"], repo_path)
+            if rc != 0:
+                raise RuntimeError(f"git pull failed with exit code {rc}.")
+
         _update_stage(db, build, "Resolving Dependencies")
         _append_log(db, build_id, "info", f"Running: {flutter_bin} pub get")
         rc = await _run_command(db, build_id, [flutter_bin, "pub", "get"], repo_path)
@@ -91,11 +109,28 @@ async def _execute_build_task(build_id: int, client_name: str, repo_path_str: st
             raise RuntimeError(f"flutter pub get failed with exit code {rc}.")
 
         _update_stage(db, build, "Running Gradle Build")
+        effective_build_number = payload.build_number.strip() if payload.build_number else None
+        if payload.auto_increment_build_number and not effective_build_number:
+            pubspec = repo_path / "pubspec.yaml"
+            current_num = 0
+            if pubspec.is_file():
+                for line in pubspec.read_text(encoding="utf-8", errors="replace").splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("version:") and "+" in stripped:
+                        part = stripped.split("+", 1)[1].strip()
+                        if part.isdigit():
+                            current_num = int(part)
+                        break
+            effective_build_number = str(current_num + 1)
+            build.build_number = effective_build_number
+            db.commit()
+            _append_log(db, build_id, "info", f"Auto-incremented build number to {effective_build_number}")
+
         cmd = [flutter_bin, "build", "apk", f"--{payload.build_mode}"]
         if payload.entry_point:
             cmd.extend(["-t", payload.entry_point.strip()])
-        if payload.build_number:
-            cmd.extend(["--build-number", payload.build_number.strip()])
+        if effective_build_number:
+            cmd.extend(["--build-number", effective_build_number])
         if payload.build_name:
             cmd.extend(["--build-name", payload.build_name.strip()])
         if payload.split_per_abi:
@@ -218,6 +253,24 @@ async def start_build(db: Session, payload: BuildStartRequest) -> BuildHistory:
     return build
 
 
+def _terminate_process(proc: asyncio.subprocess.Process) -> None:
+    if proc.returncode is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    else:
+        proc.terminate()
+
+
+def cleanup_active_builds() -> None:
+    for proc in list(_active_processes.values()):
+        _terminate_process(proc)
+
+
 def cancel_build(db: Session, build_id: int) -> BuildHistory:
     build = db.query(BuildHistory).filter(BuildHistory.id == build_id).first()
     if not build:
@@ -229,6 +282,6 @@ def cancel_build(db: Session, build_id: int) -> BuildHistory:
         )
     _cancelled_builds.add(build_id)
     proc = _active_processes.get(build_id)
-    if proc and proc.returncode is None:
-        proc.terminate()
+    if proc:
+        _terminate_process(proc)
     return build

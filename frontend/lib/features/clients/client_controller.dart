@@ -85,22 +85,40 @@ class ClientController extends GetxController {
     await loadClients();
   }
 
-  Future<String?> pickFolderMacOS() async {
+  Future<String?> pickFolder() async {
     try {
-      final result = await Process.run('osascript', [
-        '-e',
-        'POSIX path of (choose folder with prompt "Select Flutter Home Repository")',
-      ]);
-      if (result.exitCode == 0) {
-        final path = (result.stdout as String).trim();
-        return path.isNotEmpty ? path : null;
+      if (Platform.isMacOS) {
+        final result = await Process.run('osascript', [
+          '-e',
+          'POSIX path of (choose folder with prompt "Select Flutter Home Repository")',
+        ]);
+        if (result.exitCode == 0) {
+          final path = (result.stdout as String).trim();
+          return path.isNotEmpty ? path : null;
+        }
+      } else if (Platform.isWindows) {
+        final result = await Process.run('powershell', [
+          '-NoProfile',
+          '-Command',
+          'Add-Type -AssemblyName System.Windows.Forms; '
+              '\$d = New-Object System.Windows.Forms.FolderBrowserDialog; '
+              '\$d.Description = "Select Flutter Home Repository"; '
+              'if (\$d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output \$d.SelectedPath }',
+        ]);
+        if (result.exitCode == 0) {
+          final path = (result.stdout as String).trim();
+          return path.isNotEmpty ? path : null;
+        }
       }
     } catch (_) {}
     return null;
   }
 
   Future<void> openFolderInFinder(String path) async {
-    if (Directory(path).existsSync()) {
+    if (!Directory(path).existsSync()) return;
+    if (Platform.isWindows) {
+      await Process.run('explorer', [path]);
+    } else if (Platform.isMacOS) {
       await Process.run('open', [path]);
     }
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_component/shared_component.dart';
 import 'apk_generation_controller.dart';
 
@@ -128,6 +129,45 @@ class ApkGenerationScreen extends GetView<ApkGenerationController> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppTextField(
+                          label: 'Git Branch (Optional)',
+                          hintText: 'e.g. main, develop',
+                          onChanged: (v) => controller.gitBranch.value = v,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Checkbox(
+                        value: controller.gitPull.value,
+                        onChanged: (v) => controller.gitPull.value = v ?? false,
+                      ),
+                      const Text('Git Pull before build'),
+                      const SizedBox(width: AppSpacing.md),
+                      Checkbox(
+                        value: controller.autoIncrementBuildNumber.value,
+                        onChanged: (v) => controller.autoIncrementBuildNumber.value = v ?? false,
+                      ),
+                      const Text('Auto-Increment Build #'),
+                    ],
+                  ),
+                  if (controller.presets.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: controller.presets
+                          .map(
+                            (p) => ActionChip(
+                              label: Text('${p.name} (${p.buildMode})'),
+                              onPressed: () => controller.applyPreset(p),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
                   if (controller.errorMessage.value != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -152,6 +192,13 @@ class ApkGenerationScreen extends GetView<ApkGenerationController> {
                           onPressed: controller.cancelBuild,
                         ),
                       ],
+                      const SizedBox(width: AppSpacing.sm),
+                      AppButton(
+                        label: 'Save Preset',
+                        icon: Icons.bookmark_add_outlined,
+                        variant: AppButtonVariant.secondary,
+                        onPressed: () => _showSavePresetDialog(context, controller),
+                      ),
                     ],
                   ),
                 ],
@@ -200,6 +247,17 @@ class ApkGenerationScreen extends GetView<ApkGenerationController> {
                             variant: AppButtonVariant.ghost,
                             onPressed: () => controller.copyApkPath(build.apkFilePath!),
                           ),
+                          const SizedBox(width: AppSpacing.sm),
+                          AppButton(
+                            label: 'Wi-Fi / QR',
+                            variant: AppButtonVariant.ghost,
+                            onPressed: () async {
+                              final url = await controller.getShareUrl(build.id);
+                              if (url != null && context.mounted) {
+                                _showQrDialog(context, url);
+                              }
+                            },
+                          ),
                         ],
                       ),
                     ],
@@ -242,6 +300,71 @@ class ApkGenerationScreen extends GetView<ApkGenerationController> {
         ),
       );
     }),
+      ),
+    );
+  }
+
+  void _showSavePresetDialog(BuildContext context, ApkGenerationController controller) {
+    final nameCtrl = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AppDialog(
+        title: 'Save Build Preset',
+        content: SizedBox(
+          width: 360,
+          child: AppTextField(
+            controller: nameCtrl,
+            label: 'Preset Name',
+            hintText: 'e.g. QA Debug, Prod Release',
+          ),
+        ),
+        actions: [
+          AppButton(
+            label: 'Cancel',
+            variant: AppButtonVariant.secondary,
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+          AppButton(
+            label: 'Save',
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await controller.savePreset(nameCtrl.text);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showQrDialog(BuildContext context, String url) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AppDialog(
+        title: 'Scan QR to Install APK',
+        content: SizedBox(
+          width: 280,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 220,
+                height: 220,
+                child: QrImageView(data: url, size: 220),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SelectableText(
+                url,
+                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          AppButton(
+            label: 'Close',
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+        ],
       ),
     );
   }

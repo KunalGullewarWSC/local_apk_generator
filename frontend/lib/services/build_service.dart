@@ -16,6 +16,9 @@ class BuildService {
     String? buildNumber,
     String? buildName,
     bool splitPerAbi = false,
+    String? gitBranch,
+    bool gitPull = false,
+    bool autoIncrementBuildNumber = false,
   }) async {
     final response = await http.post(
       Uri.parse('${apiService.baseUrl}/api/builds/start'),
@@ -31,6 +34,10 @@ class BuildService {
         if (buildName != null && buildName.trim().isNotEmpty)
           'build_name': buildName.trim(),
         'split_per_abi': splitPerAbi,
+        if (gitBranch != null && gitBranch.trim().isNotEmpty)
+          'git_branch': gitBranch.trim(),
+        'git_pull': gitPull,
+        'auto_increment_build_number': autoIncrementBuildNumber,
       }),
     );
     if (response.statusCode == 202) {

@@ -11,6 +11,9 @@ class BuildStartRequest(BaseModel):
     build_number: Optional[str] = Field(None, max_length=32)
     build_name: Optional[str] = Field(None, max_length=64)
     split_per_abi: bool = False
+    git_branch: Optional[str] = Field(None, max_length=128)
+    git_pull: bool = False
+    auto_increment_build_number: bool = False
 
 
 class BuildHistoryResponse(BaseModel):

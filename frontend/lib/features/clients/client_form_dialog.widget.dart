@@ -47,7 +47,7 @@ class _ClientFormDialogState extends State<ClientFormDialog> {
   }
 
   Future<void> _pickFolder() async {
-    final selected = await _controller.pickFolderMacOS();
+    final selected = await _controller.pickFolder();
     if (selected != null) {
       _pathController.text = selected;
       await _validateRepo();

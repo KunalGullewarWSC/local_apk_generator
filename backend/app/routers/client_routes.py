@@ -164,3 +164,35 @@ def delete_client(client_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Client not found.")
     db.delete(client)
     db.commit()
+
+
+@router.get("/{client_id}/git-branches")
+def get_git_branches(client_id: int, db: Session = Depends(get_db)):
+    import subprocess
+    from pathlib import Path
+
+    client = db.query(Client).filter(Client.id == client_id).first()
+    if not client:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Client not found.")
+    repo_path = Path(client.home_repository_path)
+    if not repo_path.is_dir():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Repository path not found.")
+
+    cur = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=str(repo_path),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
+    current_branch = cur.stdout.strip() if cur.returncode == 0 else None
+
+    res = subprocess.run(
+        ["git", "branch", "--format=%(refname:short)"],
+        cwd=str(repo_path),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
+    branches = [b.strip() for b in res.stdout.splitlines() if b.strip()] if res.returncode == 0 else []
+    return {"current_branch": current_branch, "branches": branches}
